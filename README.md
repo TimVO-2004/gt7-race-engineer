@@ -1,5 +1,19 @@
 # GT7 Race Engineer
 
+## Pitwall lokaal beoordelen
+
+De branch `feature/figma-redesign` bevat de nieuwe interface. De openbare Pages-link toont de versie op main. Gebruik voor de lokale beoordeling Node.js 24 en open twee terminals in de projectmap.
+
+1. Controleer met `git branch --show-current` dat je op de featurebranch zit. Voer bij een nieuwe checkout één keer `npm ci` uit en vul de clientconfiguratie in zoals hieronder beschreven.
+2. Start de Driver met `npm start`. Kies Start Simulation of Connect PS5. In Session sharing meld je je aan als Driver. Het sluiten van het venster met het kruisje laat de sessie actief. Kies Stop Firebase sharing om te stoppen.
+3. Start in de tweede terminal `npm run dev:web`. Open de lokale URL van Vite. Meld je met een toegewezen Engineer-account en dezelfde hoofdlettergevoelige sessienaam aan. Deze lokale build gebruikt het ingestelde Firebase-project. Gebruik voor een geïsoleerde proef een afzonderlijke toegewezen testsessie.
+4. Via Settings sla je het lokale PS5-adres, de frequentie, de strategieparameters en de snelheidsweergave op. De eenheid geldt alleen voor het lokale beeld en wordt in de renderer bewaard. De historische races en de overige instellingen blijven in de Electron-gebruikersmap.
+5. Strategy en Coaching tonen extra analyses. Een afgeronde simulatie verschijnt in Race History. Zoek op datum, bron, ID of beste tijd. De oude relaybediening staat ingeklapt onderaan het Driver-dashboard.
+
+De vier kanalen van Telemetry Trace gebruiken maximaal 600 meetpunten over 30 seconden. De 16 segmenten tonen het toerental relatief aan de gemeten piek in dat venster. Ze geven geen schakeladvies. Zonder betrouwbare gegevens ontbreken de baan, auto, vlag en positiekaart. De lopende en gemiddelde rondetijd zijn alleen beschikbaar in de lokale simulatie. De webapp berekent eigen meldingen uit ontvangen metingen. Driver-coaching en racegeschiedenis blijven lokaal.
+
+De gedeelde React-panelen staan in `src/pitwall/`. Tailwind 4 verwerkt het tokensysteem van `src/App.css` bij het bouwen. Inter en JetBrains Mono worden lokaal gebundeld met hun licenties in `public/font-licenses.txt`. De map `figma-reference/` is alleen een lokale ontwerpbron.
+
 De Driver ontvangt PS5-telemetrie via UDP in Electron of draait de lokale simulatie. Na expliciet inschakelen stuurt de renderer de actuele meting naar Firebase Realtime Database. Engineers volgen dezelfde sessie in hun browser via GitHub Pages. De Driver heeft voor lokaal rijden geen Firebase of internet nodig.
 
 ## Lokaal beginnen
@@ -35,7 +49,7 @@ Gebruik Node.js 24 en npm. Open een terminal in de map met package.json. Op Wind
 
 5. Gebruik per wedstrijd een nieuwe sessienaam van 1–48 letters, cijfers, underscores of koppeltekens. De sessienaam is geen geheim. Alleen de beheerder wijzigt de rechten via de console. Een ingelogd account zonder toewijzing heeft geen toegang. Verwijder na afloop de betreffende access-tak en desgewenst de laatste meting onder live. Trek bij misbruik ook het account in. Gebruik één actieve Driver per sessie.
 6. Kopieer .env.example naar .env.local in de projectroot. Vul apiKey, projectId, databaseURL en appId uit de webappconfiguratie in bij de overeenkomstige VITE_FIREBASE-variabelen. Herstart Vite of bouw opnieuw. Deze clientwaarden zijn zichtbaar in de bundel. Bewaar wachtwoorden, admin-sleutels, tokens, gebruikerslijsten en lokale adressen buiten Git en buiten VITE-variabelen.
-7. Start Electron opnieuw. Vul in Firebase · Driver je account en race01 in en klik Start Firebase sharing. Start de simulatie of verbind de PS5. Stop Firebase sharing sluit alleen de cloudverbinding. Sluit de app ook bij het wisselen van gebruiker.
+7. Start Electron opnieuw. Vul in Session sharing je account en race01 in en klik Start Firebase sharing. Start de simulatie of verbind de PS5. Stop Firebase sharing sluit alleen de cloudverbinding. Sluit de app ook bij het wisselen van gebruiker.
 8. Start `npm run dev:web` en open de getoonde localhost-URL. Log in als Engineer met dezelfde sessienaam. Test ook een verkeerd account, een andere sessie en meerdere browsers. Leave session stopt de listener. Een paginavernieuwing vereist opnieuw inloggen.
 
 ## Interpretatie en kosten
@@ -53,7 +67,7 @@ De [regels](https://firebase.google.com/docs/database/security/rules-conditions)
 Gebruik de projectmap met package.json als root van de GitHub-repository. Controleer vóór pushen welke bestanden worden toegevoegd. Laat .env.local, .tools, builds en gebruikersgegevens buiten Git.
 
 1. Kies Settings → Pages → Source → GitHub Actions.
-2. Maak bij Settings → Secrets and variables → Actions → Variables de vier openbare variabelen uit .env.example aan.
+2. Maak bij Settings → Secrets and variables → Actions → Variables de vier openbare variabelen uit .env.example aan. Gebruik de waarden zonder omringende aanhalingstekens.
 3. Zet uitsluitend bij toestemming voor publicatie ENABLE_PAGES op true. Start Engineer Pages onder Actions of push daarna naar main. De workflow publiceert alleen dist-web. Zie [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 4. Open de URL uit de deployment. De webapp heeft één ingang en relatieve assets, ook onder een repositorysubpad. Er zijn geen serverrewrites nodig. Zet ENABLE_PAGES uit om volgende deployments te blokkeren. Een bestaande site blijft dan online.
 

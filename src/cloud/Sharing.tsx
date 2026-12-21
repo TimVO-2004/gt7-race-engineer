@@ -1,57 +1,69 @@
-import {useEffect, useRef, useState} from "react"
-import {configured, connect, type Feed} from "./session"
-import type {Sample} from "./frame"
-import "./sharing.css"
+import { configured } from "./session"
+import type { useSharing } from "./useSharing"
+import { Icon } from "../pitwall/UI"
 
-type Props = {sample?:Sample|null, simulated?:boolean, receive?:Feed}
-
-export default function Sharing({sample, simulated=false, receive}: Props) {
-  const session = useRef<ReturnType<typeof connect> | null>(null)
-  const [status,setStatus] = useState("Disconnected")
-  const [active,setActive] = useState(false)
-  useEffect(()=>()=>session.current?.stop(),[])
-  useEffect(()=>{
-    if (sample) session.current?.publish(sample, simulated)
-  },[sample,simulated])
-  if (!configured) return <p>Firebase sharing unavailable. Set the Firebase client configuration and rebuild.</p>
-  return <section className="panel">
-    <h2>Firebase · {receive ? "Engineer" : "Driver"}</h2>
-    <form className="sharing" onSubmit={event=>{
-      event.preventDefault()
-      if (session.current) return
-      const form = event.currentTarget
-      const values = new FormData(form)
-      const field = (key:string)=>String(values.get(key))
-      setActive(true)
-      setStatus("Signing in…")
-      try {
-        session.current = connect(field("race"),field("email"),field("password"),(message,failed)=>{
-        setStatus(message)
-        if (failed) {
-          session.current = null
-          setActive(false)
-        }
-        },receive)
-      } catch {
-        setActive(false)
-        setStatus("Invalid Firebase configuration")
-      }
-      form.reset()
-    }}>
-      {!active && <>
-        <input aria-label="Email" name="email" placeholder="Email" type="email" required/>
-        <input aria-label="Password" name="password" placeholder="Password" type="password" autoComplete="current-password" required/>
-        <input aria-label="Session" name="race" placeholder="Session ID" pattern="[A-Za-z0-9_\-]{1,48}" required/>
-        <button>{receive ? "Join session" : "Start Firebase sharing"}</button>
-      </>}
-      {active && <button type="button" onClick={()=>{
-        session.current?.stop()
-        session.current = null
-        receive?.(null,Date.now())
-        setActive(false)
-        setStatus("Disconnected")
-      }}>{receive ? "Leave session" : "Stop Firebase sharing"}</button>}
-      <span role="status">{status}</span>
+export default function Sharing({
+  cloud,
+  driver = false,
+}: {
+  cloud: ReturnType<typeof useSharing>
+  driver?: boolean
+}) {
+  if (!configured)
+    return <p role="alert">Firebase configuration unavailable. Check your environment and rebuild.</p>
+  const pending = !!cloud.race
+  return (
+    <form className="grid gap-4" onSubmit={cloud.submit}>
+      {pending ? (
+        <>
+          <p role="status" className="font-mono break-all">
+            {cloud.race} · {cloud.status}
+          </p>
+          <button type="button" className="btn" onClick={cloud.stop}>
+            {cloud.joined ? "Stop Firebase sharing" : "Cancel"}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="text-muted">
+            Sign in with the {driver ? "Driver" : "Engineer"} account assigned to your race.
+          </p>
+          <label className="font-medium text-muted">
+            Email
+            <input className="field" name="email" type="email" autoComplete="username" required />
+          </label>
+          <label className="font-medium text-muted">
+            Password
+            <input
+              className="field"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          <label className="font-medium text-muted">
+            Race session
+            <input
+              className="field font-mono"
+              name="race"
+              required
+              pattern="[A-Za-z0-9_\-]{1,48}"
+              title="1–48 letters, digits, underscores or hyphens"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+          </label>
+          {cloud.failed && (
+            <p role="alert" className="text-critical">
+              {cloud.status}. Check your credentials, session ID and access rights.
+            </p>
+          )}
+          <button className="primary">
+            {driver ? "Start Firebase sharing" : "Join session"} <Icon name="arrow" />
+          </button>
+        </>
+      )}
     </form>
-  </section>
+  )
 }
