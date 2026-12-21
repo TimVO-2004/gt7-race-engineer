@@ -1,0 +1,5 @@
+.sharing {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.sharing input,.sharing button {font:inherit;color:inherit;background:#0b0f17;border:1px solid #334155;padding:12px;border-radius:8px;max-width:100%}
+.sharing button {background:#075985}
+.readings {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin:20px 0}
+@media(max-width:540px){.sharing>*{width:100%}.app.online{padding:14px}}

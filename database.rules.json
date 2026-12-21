@@ -1,0 +1,62 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "live": {
+      "$race": {
+        ".read": "auth != null && root.child('access').child($race).child('engineers').child(auth.uid).val() === true && root.child('access').child($race).child('driver').val() !== auth.uid",
+        ".write": "auth != null && root.child('access').child($race).child('driver').val() === auth.uid && newData.exists() && (!data.exists() || newData.child('t').val() >= data.child('t').val() + 40)",
+        ".validate": "newData.hasChildren(['t','s','g','v','r','f','c','a','b','l','n','p','h'])",
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 1000 && newData.val() >= now - 3000"
+        },
+        "s": {
+          ".validate": "newData.isBoolean()"
+        },
+        "g": {
+          ".validate": "newData.val() === 'N' || newData.val() === 'R' || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 14 && newData.val() % 1 === 0)"
+        },
+        "$other": {
+          ".validate": false
+        },
+        "v": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1500"
+        },
+        "r": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        },
+        "f": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000"
+        },
+        "c": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000"
+        },
+        "a": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "b": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "l": {
+          ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 32767 && newData.val() % 1 === 0"
+        },
+        "n": {
+          ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 32767 && newData.val() % 1 === 0"
+        },
+        "p": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400000 && newData.val() % 1 === 0"
+        },
+        "h": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400000 && newData.val() % 1 === 0"
+        }
+      }
+    },
+    "access": {
+      "$race": {
+        "driver": {
+          ".read": "auth != null && data.val() === auth.uid"
+        }
+      }
+    }
+  }
+}
