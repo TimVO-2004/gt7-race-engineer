@@ -1,4 +1,4 @@
-import type { GT7ConnectionStatus, GT7StatusEvent, RemoteConnectionStatus } from "./types/electron"
+import type { GT7ConnectionStatus, GT7StatusEvent } from "./types/electron"
 import Shell, { type Page } from "./pitwall/Shell"
 import Board from "./pitwall/Board"
 import { Panel, Icon, Modal } from "./pitwall/UI"
@@ -91,165 +91,10 @@ function App() {
   const [liveTelemetry, setLiveTelemetry] = useState<Sample | null>(null)
   const liveModeRef = useRef(false)
 
-  /**
-   * REMOTE SHARING — DRIVER MODE
-   *
-   * Deze WebSocket-verbinding staat los van de UDP-verbinding met de PS5.
-   * Daardoor kunnen we de lokale relayserver ook testen als GT7 op waiting staat.
-   */
-  const [remoteStatus, setRemoteStatus] = useState<RemoteConnectionStatus>("disconnected")
-  const [remoteMessage, setRemoteMessage] = useState("")
-  const [remoteBusy, setRemoteBusy] = useState(false)
-
-  // Relay-instellingen blijven alleen tijdens deze app-sessie in het geheugen.
-  const [relayUrl, setRelayUrl] = useState("ws://127.0.0.1:8765/telemetry")
-  const [driverCode, setDriverCode] = useState("")
-  const [engineerCode, setEngineerCode] = useState("")
-
   const [points, setPoints] = useState<Point[]>([])
   const [current, setCurrent] = useState(0)
   const [stale, setStale] = useState(false)
   const lastPacket = useRef(0)
-  function recordPacket(sample: import("./pitwall/readings").Reading) {
-    const time = Date.now()
-    lastPacket.current = time
-    setStale(false)
-    setPoints((prev) => appendPoint(prev, sample, time / 1000))
-  }
-
-  // Statusberichten vanuit Electron ontvangen en de listener netjes opruimen.
-  useEffect(() => {
-    const unsubscribe = window.electronAPI.onRemoteStatus((event) => {
-      setRemoteStatus(event.status)
-      setRemoteMessage(event.message ?? "")
-    })
-    return unsubscribe
-  }, [])
-
-  // Maak verbinding met de lokale relayserver als Driver.
-  async function startRemoteSharing() {
-    if (!relayUrl.trim() || !driverCode.trim()) {
-      setRemoteMessage("Enter the relay URL and Driver Code.")
-      return
-    }
-    setRemoteBusy(true)
-    setRemoteMessage("")
-    try {
-      const result = await window.electronAPI.startRemoteSharing(relayUrl.trim(), driverCode.trim())
-      setRemoteStatus(result.status as RemoteConnectionStatus)
-      if (result.message) setRemoteMessage(result.message)
-    } catch (error) {
-      setRemoteStatus("error")
-      setRemoteMessage(error instanceof Error ? error.message : "Remote connection failed.")
-    } finally {
-      setRemoteBusy(false)
-    }
-  }
-
-  // Stop uitsluitend de relayverbinding, zonder de PS5-verbinding te sluiten.
-  async function stopRemoteSharing() {
-    setRemoteBusy(true)
-    try {
-      const result = await window.electronAPI.stopRemoteSharing()
-      setRemoteStatus(result.status as RemoteConnectionStatus)
-      setRemoteMessage(result.message ?? "Remote sharing stopped.")
-    } catch (error) {
-      setRemoteStatus("error")
-      setRemoteMessage(error instanceof Error ? error.message : "Stopping remote sharing failed.")
-    } finally {
-      setRemoteBusy(false)
-    }
-  }
-
-  /**
-   * REMOTE ENGINEER MODE
-   *
-   * Ontvangt de telemetrie van een Driver via de relayserver.
-   * De Engineer heeft geen eigen PS5 nodig.
-   */
-  const [engineerStatus, setEngineerStatus] = useState<RemoteConnectionStatus>("disconnected")
-  const [engineerMessage, setEngineerMessage] = useState("")
-  const [engineerBusy, setEngineerBusy] = useState(false)
-  const [engineerTelemetry, setEngineerTelemetry] = useState<
-    import("./types/electron").EngineerTelemetry | null
-  >(null)
-  const [engineerReceivedCount, setEngineerReceivedCount] = useState(0)
-
-  // Status en ontvangen gegevens blijven actief bij het wisselen van tabbladen.
-  useEffect(() => {
-    let mounted = true
-    const unsubscribeStatus = window.electronAPI.onEngineerStatus((event) => {
-      setEngineerStatus(event.status)
-      setEngineerMessage(event.message ?? "")
-      if (event.status === "disconnected" || event.status === "error") {
-        setEngineerTelemetry(null)
-      }
-    })
-    const unsubscribeTelemetry = window.electronAPI.onEngineerTelemetry((data) => {
-      if (data && typeof data === "object" && !Array.isArray(data)) {
-        recordPacket(data)
-        setEngineerTelemetry(data)
-        setEngineerReceivedCount((count) => count + 1)
-      }
-    })
-    void window.electronAPI
-      .getEngineerStatus()
-      .then((event) => {
-        if (!mounted) return
-        setEngineerStatus(event.status)
-        setEngineerMessage(event.message ?? "")
-      })
-      .catch((error) => {
-        console.error("Unable to read Engineer status:", error)
-      })
-    return () => {
-      mounted = false
-      unsubscribeStatus()
-      unsubscribeTelemetry()
-    }
-  }, [])
-
-  // Engineer Mode is een aparte weergave, onafhankelijk van de Driver-relay.
-  const engineerMode = engineerStatus === "connecting" || engineerStatus === "connected"
-
-  async function connectEngineer() {
-    if (!relayUrl.trim() || !engineerCode.trim()) {
-      setEngineerMessage("Enter the relay URL and Engineer Code.")
-      return
-    }
-    setEngineerBusy(true)
-    setEngineerMessage("")
-    setEngineerTelemetry(null)
-    resetSource()
-    setEngineerReceivedCount(0)
-    // Stop alleen een eventuele simulatie; bewaar de racegeschiedenis.
-    setIsSimulating(false)
-    try {
-      const result = await window.electronAPI.connectEngineer(relayUrl.trim(), engineerCode.trim())
-      setEngineerStatus(result.status as RemoteConnectionStatus)
-      if (result.message) setEngineerMessage(result.message)
-    } catch (error) {
-      setEngineerStatus("error")
-      setEngineerMessage(error instanceof Error ? error.message : "Engineer connection failed.")
-    } finally {
-      setEngineerBusy(false)
-    }
-  }
-
-  async function disconnectEngineer() {
-    setEngineerBusy(true)
-    try {
-      const result = await window.electronAPI.disconnectEngineer()
-      setEngineerStatus(result.status as RemoteConnectionStatus)
-      setEngineerMessage(result.message ?? "Engineer disconnected.")
-      setEngineerTelemetry(null)
-    } catch (error) {
-      setEngineerStatus("error")
-      setEngineerMessage(error instanceof Error ? error.message : "Engineer disconnect failed.")
-    } finally {
-      setEngineerBusy(false)
-    }
-  }
 
   // Ontvang maximaal de reeds door Electron begrensde live-updates.
   useEffect(() => {
@@ -329,18 +174,17 @@ function App() {
   const [sharing, setSharing] = useState(false)
   const [units, setUnits] = useState(() => (localStorage.getItem("speedUnits") === "mph" ? "mph" : "km/h"))
   useEffect(() => {
-    if (!liveMode && !engineerMode) return
+    if (!liveMode) return
     const timer = setInterval(() => {
       if (lastPacket.current && Date.now() - lastPacket.current > 3000) {
         setStale(true)
         setLiveView(empty)
         setLiveTelemetry(null)
-        setEngineerTelemetry(null)
         lastPacket.current = 0
       }
     }, 250)
     return () => clearInterval(timer)
-  }, [liveMode, engineerMode])
+  }, [liveMode])
   function resetSource() {
     setLiveView(empty)
     lastPacket.current = 0
@@ -409,7 +253,7 @@ function App() {
    */
   function toggleSimulation() {
     // Tijdens een liveverbinding is simulatie niet beschikbaar.
-    if (liveMode || engineerMode) return
+    if (liveMode) return
     resetSource()
     if (isSimulating) {
       setIsSimulating(false)
@@ -594,23 +438,20 @@ function App() {
 
   const finished = !isSimulating && lapHistory.length === TOTAL_LAPS
   const sim = isSimulating || finished
-  const relay = engineerMode && engineerStatus === "connected" ? engineerTelemetry : null
   const live = liveReady ? liveTelemetry : null
-  const active = !!relay || !!live || sim
-  const expired = stale && (liveMode || engineerMode)
+  const active = !!live || sim
+  const expired = stale && liveMode
   const source = expired
     ? "Stale"
-    : engineerMode
-      ? "Relay"
-      : liveMode
-        ? "GT7"
-        : isSimulating
-          ? "Simulation"
-          : finished
-            ? "Simulation finished"
-            : "Idle"
-  const cloud = useSharing(undefined, engineerMode ? null : isSimulating ? telemetry : live, isSimulating)
-  const data = relay ?? live ?? (sim ? telemetry : {})
+    : liveMode
+      ? "GT7"
+      : isSimulating
+        ? "Simulation"
+        : finished
+          ? "Simulation finished"
+          : "Idle"
+  const cloud = useSharing(undefined, isSimulating ? telemetry : live, isSimulating)
+  const data = live ?? (sim ? telemetry : {})
   const ps5 =
     gt7Status === "waiting" ? "Waiting for telemetry" : gt7Status[0].toUpperCase() + gt7Status.slice(1)
   const session = expired
@@ -619,7 +460,7 @@ function App() {
       ? "Finished"
       : active
         ? "Active"
-        : liveMode || engineerMode || cloud.joined
+        : liveMode || cloud.joined
           ? "Waiting for telemetry"
           : "Idle"
   return (
@@ -634,16 +475,12 @@ function App() {
         <div className="flex flex-wrap gap-2">
           <button
             className="btn"
-            disabled={gt7Busy || engineerMode}
+            disabled={gt7Busy}
             onClick={() => void (liveMode ? disconnectPS5() : connectPS5())}
           >
             {gt7Busy ? "Connecting…" : liveMode ? "Disconnect PS5" : "Connect PS5"}
           </button>
-          <button
-            className={isSimulating ? "btn" : "primary"}
-            disabled={liveMode || engineerMode}
-            onClick={toggleSimulation}
-          >
+          <button className={isSimulating ? "btn" : "primary"} disabled={liveMode} onClick={toggleSimulation}>
             {isSimulating ? "Stop Simulation" : "Start Simulation"}
           </button>
         </div>
@@ -674,17 +511,7 @@ function App() {
             units={units}
             points={live ? liveView.points : active ? points : []}
             state={
-              expired
-                ? "STALE"
-                : !active
-                  ? "WAITING"
-                  : finished
-                    ? "FINISHED"
-                    : sim
-                      ? "SIMULATION"
-                      : relay
-                        ? "RELAY"
-                        : "LIVE"
+              expired ? "STALE" : !active ? "WAITING" : finished ? "FINISHED" : sim ? "SIMULATION" : "LIVE"
             }
             source={source}
             code={cloud.joined ? cloud.race : ""}
@@ -709,115 +536,6 @@ function App() {
               </Panel>
             )}
           </Board>
-          <details className="mt-4">
-            <summary className="py-3 text-muted">Legacy relay · Local testing only</summary>
-            <div className="grid gap-3">
-              <section className="panel connection-panel" aria-label="Relay Settings">
-                <div>
-                  <h2>Relay Server Settings</h2>
-                  <p>Local testing only. Enter the relay address and your role-specific access code below.</p>
-                </div>
-                <label htmlFor="relay-url">Relay Server URL</label>
-                <input
-                  id="relay-url"
-                  type="url"
-                  value={relayUrl}
-                  onChange={(event) => setRelayUrl(event.target.value)}
-                  disabled={remoteStatus === "connecting" || remoteStatus === "connected" || engineerMode}
-                  autoComplete="off"
-                  spellCheck={false}
-                  style={{ width: "100%", maxWidth: 540, boxSizing: "border-box" }}
-                />
-              </section>
-
-              {/* Remote Sharing is optioneel en heeft een eigen verbinding. */}
-              <section className="panel connection-panel" aria-label="Remote Sharing">
-                <div>
-                  <h2>Remote Sharing — Driver</h2>
-                  <p>Share live GT7 telemetry through your local relay server.</p>
-                </div>
-
-                <label htmlFor="driver-code">Driver Code</label>
-                <input
-                  id="driver-code"
-                  type="password"
-                  value={driverCode}
-                  onChange={(event) => setDriverCode(event.target.value)}
-                  disabled={remoteBusy || remoteStatus === "connecting" || remoteStatus === "connected"}
-                  placeholder="Enter your Driver Code"
-                  autoComplete="off"
-                  spellCheck={false}
-                  style={{ width: "100%", maxWidth: 540, boxSizing: "border-box" }}
-                />
-                <div className="connection-actions">
-                  <button
-                    disabled={remoteBusy || remoteStatus === "connecting" || remoteStatus === "connected"}
-                    onClick={() => void startRemoteSharing()}
-                  >
-                    {remoteStatus === "connecting" ? "Connecting..." : "Start Remote Sharing"}
-                  </button>
-                  <button
-                    disabled={remoteBusy || remoteStatus === "disconnected"}
-                    onClick={() => void stopRemoteSharing()}
-                  >
-                    Stop Remote Sharing
-                  </button>
-                </div>
-
-                <p role="status">
-                  Relay connection: <strong>{remoteStatus}</strong>
-                </p>
-                {remoteMessage && <p>{remoteMessage}</p>}
-                {remoteStatus === "connected" && gt7Status !== "connected" && (
-                  <p>Relay connected. Waiting for live GT7 telemetry before sending data.</p>
-                )}
-                <p>Local testing only — do not expose this test relay to the internet.</p>
-              </section>
-
-              {/* Remote Engineer gebruikt dezelfde app, maar een aparte verbinding. */}
-              <section className="panel connection-panel" aria-label="Remote Engineer">
-                <div>
-                  <h2>Remote Engineer — Receiver</h2>
-                  <p>Receive live telemetry from a Driver through the local relay server.</p>
-                </div>
-                <label htmlFor="engineer-code">Engineer Code</label>
-                <input
-                  id="engineer-code"
-                  type="password"
-                  value={engineerCode}
-                  onChange={(event) => setEngineerCode(event.target.value)}
-                  disabled={engineerBusy || liveMode || engineerMode}
-                  placeholder="Enter your Engineer Code"
-                  autoComplete="off"
-                  spellCheck={false}
-                  style={{ width: "100%", maxWidth: 540, boxSizing: "border-box" }}
-                />
-                <div className="connection-actions">
-                  <button
-                    disabled={engineerBusy || liveMode || engineerMode}
-                    onClick={() => void connectEngineer()}
-                  >
-                    {engineerStatus === "connecting" ? "Connecting..." : "Connect as Engineer"}
-                  </button>
-                  <button
-                    disabled={engineerBusy || engineerStatus === "disconnected"}
-                    onClick={() => void disconnectEngineer()}
-                  >
-                    Disconnect Engineer
-                  </button>
-                </div>
-                <p role="status">
-                  Engineer connection: <strong>{engineerStatus}</strong>
-                  {" | "}Updates received: <strong>{engineerReceivedCount}</strong>
-                </p>
-                {engineerMessage && <p>{engineerMessage}</p>}
-                {engineerStatus === "connected" && !engineerTelemetry && (
-                  <p>Connected to relay. Waiting for Driver telemetry...</p>
-                )}
-                <p>Local testing only — do not expose this test relay to the internet.</p>
-              </section>
-            </div>
-          </details>
         </>
       )}
       {activeTab === "Strategy" && (

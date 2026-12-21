@@ -2,11 +2,15 @@
 
 [Open het Engineer-dashboard](https://timvo-2004.github.io/gt7-race-engineer/) in een browser. Gebruik je eigen Engineer-account en de hoofdlettergevoelige sessienaam van de Driver. Er is geen installatie nodig.
 
-## Projectstatus · 21 december 2026
+## Architectuur en projectstatus · 21 december 2026
+
+**PS5 → Electron Driver-app → Firebase Realtime Database → Engineer-dashboard via GitHub Pages**
+
+De Driver ontvangt UDP-pakketten op het lokale netwerk. Decodering, simulatie, strategie, coaching, instellingen en racegeschiedenis werken lokaal, ook zonder internet of Firebase-configuratie. Alleen via **Session sharing** kan de Driver actuele metingen extern delen. Daarvoor gebruikt de app uitsluitend Firebase Authentication en Realtime Database op Spark. De Engineer heeft alleen een browser nodig.
 
 - De visueel en functioneel goedgekeurde Pitwall-interface is opgenomen in `main`. De branch `feature/figma-redesign` blijft beschikbaar.
 - De projectbeheerder heeft alle zeven handmatige Firebase-tests met echte Driver- en Engineer-accounts als geslaagd bevestigd.
-- De echte PS5-telemetrie en de internationale verbinding zijn nog niet getest. De oude relay blijft beschikbaar tot beide tests zijn bevestigd en verwijdering expliciet is goedgekeurd.
+- De echte PS5-telemetrie en de internationale verbinding zijn nog niet getest.
 - GitHub Actions publiceert alleen het Engineer-dashboard. De [workflowgeschiedenis](https://github.com/TimVO-2004/gt7-race-engineer/actions/workflows/pages.yml) toont de status per versie.
 
 ## Pitwall lokaal starten
@@ -17,15 +21,13 @@ Gebruik Node.js 24 en npm. Open een terminal in de projectmap. Op Windows kun je
 2. Start de Driver met `npm start`. Kies Start Simulation of Connect PS5. In Session sharing meld je je aan als Driver. Het sluiten van het venster met het kruisje laat de sessie actief. Kies Stop Firebase sharing om te stoppen.
 3. Start in de tweede terminal `npm run dev:web`. Open de lokale URL van Vite. Meld je met een toegewezen Engineer-account en dezelfde hoofdlettergevoelige sessienaam aan. Deze lokale build gebruikt het ingestelde Firebase-project. Gebruik voor een geïsoleerde proef een afzonderlijke toegewezen testsessie.
 4. Via Settings sla je het lokale PS5-adres, de frequentie, de strategieparameters en de snelheidsweergave op. De eenheid geldt alleen voor het lokale beeld en wordt in de renderer bewaard. De historische races en de overige instellingen blijven in de Electron-gebruikersmap.
-5. Strategy en Coaching tonen extra analyses. Een afgeronde simulatie verschijnt in Race History. Zoek op datum, bron, ID of beste tijd. De oude relaybediening staat ingeklapt onderaan het Driver-dashboard.
+5. Strategy en Coaching tonen extra analyses. Een afgeronde simulatie verschijnt in Race History. Zoek op datum, bron, ID of beste tijd.
 
 De vier kanalen van Telemetry Trace gebruiken maximaal 600 meetpunten over 30 seconden. De 16 segmenten tonen het toerental relatief aan de gemeten piek in dat venster. Ze geven geen schakeladvies. Zonder betrouwbare gegevens ontbreken de baan, auto, vlag en positiekaart. De lopende en gemiddelde rondetijd zijn alleen beschikbaar in de lokale simulatie. De webapp berekent eigen meldingen uit ontvangen metingen. Driver-coaching en racegeschiedenis blijven lokaal.
 
 De gedeelde React-panelen staan in `src/pitwall/`. Tailwind 4 verwerkt het tokensysteem van `src/App.css` bij het bouwen. Inter en JetBrains Mono worden lokaal gebundeld met hun licenties in `public/font-licenses.txt`. De map `figma-reference/` is alleen een lokale ontwerpbron.
 
-De Driver ontvangt PS5-telemetrie via UDP in Electron of draait de lokale simulatie. Na expliciet inschakelen stuurt de renderer de actuele meting naar Firebase Realtime Database. Engineers volgen dezelfde sessie in hun browser via GitHub Pages. De Driver heeft voor lokaal rijden geen Firebase of internet nodig.
-
-Voor de PS5-test vervang je in Settings het ongeldige standaardadres door het lokale IPv4-adres van de console. Gebruik hetzelfde netwerk als de Driver. Laat de relay uit voor Firebase en gebruik nooit Firebase-wachtwoorden in de relay.
+Voor de PS5-test vervang je in Settings het ongeldige standaardadres door het lokale IPv4-adres van de console. Gebruik hetzelfde netwerk als de Driver. GT7 gebruikt UDP 33739 voor de heartbeat en 33740 voor ontvangst. Kies Connect PS5 en controleer de pakketteller en live meetwaarden.
 
 ## Firebase op Spark
 
@@ -57,7 +59,7 @@ Voor de PS5-test vervang je in Settings het ongeldige standaardadres door het lo
 
 ## Interpretatie en kosten
 
-Alleen de laatste meting staat onder live/<sessie>. De compacte velden zijn t (tijd in ms met servercorrectie), s (simulatie), v (km/h), r (RPM), g (versnelling), f/c (liters en capaciteit), a/b (gas en rem in procenten), l/n (ronde en totaal), p/h (laatste en beste tijd in ms). Niet-beschikbare tijden verschijnen als streepjes. De browser markeert gegevens ouder dan drie seconden als verouderd en verbergt ze. De SDK herstelt netwerkverbindingen. Na geweigerde toegang of een schrijffout moet je opnieuw inloggen.
+Alleen de laatste meting staat onder `live/<sessie>`. De compacte velden zijn t (tijd in ms met servercorrectie), s (simulatie), v (km/h), r (RPM), g (versnelling), f/c (liters en capaciteit), a/b (gas en rem in procenten), l/n (ronde en totaal), p/h (laatste en beste tijd in ms). Niet-beschikbare tijden verschijnen als streepjes. De browser markeert gegevens ouder dan drie seconden als verouderd en verbergt ze. De SDK herstelt netwerkverbindingen. Na geweigerde toegang of een schrijffout moet je opnieuw inloggen.
 
 De webstrategie schat verbruik tussen twee opeenvolgende rondewissels met maximaal tien recente metingen. Bij tanken, bronwissel of onderbreking begint de meting opnieuw. De lopende ronde telt volledig mee. De pitstopberekening gebruikt lokale standaardwaarden van één reserveronde, 25 seconden pitverlies en 2,5 L/s. De meldingen zijn lokale schattingen. De Driver-instellingen en lokale racegeschiedenis worden niet gedeeld.
 
@@ -79,7 +81,7 @@ Gebruik de projectmap met package.json als root van de GitHub-repository. Contro
 - Electron/ bevat het hoofdproces, IPC, preload, opslag en UDP-decoder.
 - src/App.tsx beheert de lokale schermen. src/components, src/engineer, src/simulation en src/types bevatten de bijbehorende componenten, coaching, simulatie en types.
 - src/cloud bevat het berichtformaat, sessiebeheer en aanmeldformulier. web/ bevat het afzonderlijke browserdashboard.
-- `npm run lint`, `npx tsc -b` en `npm test` controleren code, simulatie, decoder en opslag met tijdelijke testdata.
+- `npm run lint`, `npx tsc -b` en `npm test` controleren code, simulatie, decoder en opslag met tijdelijke testdata. De desktoptests controleren ook de toegestane IPC-kanalen, het afmelden van listeners en lokale verwerking van een reeds ontsleuteld testpakket via een nagebootste UDP-socket.
 - `npm run build` bouwt de renderer. `npm run package` maakt de Electron-app in out/. `npm run build:web` maakt dist-web/.
 - Start met Java 21 en Firebase CLI in een aparte terminal `firebase emulators:start --only database --project demo-gt7`. Voer daarna `npm run test:rules` uit. Deze test vervangt alleen lokale demodata op 127.0.0.1:9000 en gebruikt nagebootste UID's. Verwachte geweigerde verzoeken geven waarschuwingen. Test echte e-mailaanmelding apart.
 
@@ -96,7 +98,11 @@ Open [GT7 Race Engineer](https://timvo-2004.github.io/gt7-race-engineer/) in een
 
 De huidige e-mailaanmelding gebruikt signInWithEmailAndPassword met geheugenopslag. Voor deze directe aanmelding is geen OAuth-redirect nodig. Controleer bij uitbreiding met redirects of e-maillinks Authentication → Settings → Authorized domains en voeg zo nodig alleen timvo-2004.github.io toe, zonder pad. Behoud localhost voor ontwikkeling.
 
-Bouw voor de Driver na configuratie met npm run package en start de toepassing in out/. Het Windows-pakket is voor lokaal gebruik. Publiceer alleen de webbuild. De renderer staat inline stijlen voor de grafieken toe. Vite krijgt tijdens ontwikkeling een hash voor de React-code en lokale WebSockets. Controleer bij verbindingsproblemen de CSP-meldingen, vooral als je een andere databaseregio gebruikt.
+## Windows x64
+
+Voer op Windows x64 na installatie en eventuele Firebase-configuratie `npm run package` uit. Open `out/GT7 Race Engineer-win32-x64/GT7 Race Engineer.exe`. Pak bij distributie de volledige map in en pak hem vóór gebruik volledig uit. Houd de Windows-build en het ZIP-archief buiten Git. Alleen de webbuild gaat naar Pages.
+
+De renderer staat inline stijlen voor de grafieken toe. Vite krijgt tijdens ontwikkeling een hash voor de React-code en lokale WebSockets. Controleer bij verbindingsproblemen de CSP-meldingen, vooral als je een andere databaseregio gebruikt.
 
 ## Praktijkcontroles na een release
 
@@ -106,11 +112,6 @@ Bouw voor de Driver na configuratie met npm run package en start de toepassing i
 4. Herhaal via een mobiele hotspot en vervolgens met een Engineer in een ander land. Noteer vertraging, onderbrekingen en het verschil in Usage voor en na een rit van bekende duur.
 5. Test later de fysieke PS5 op hetzelfde netwerk als de Driver. Controleer UDP, rondetijden en brandstof tegen het spel en de externe browser. Simulatie en emulatortests vervangen deze controle niet.
 
-## Uitfasering van de lokale relay
+## Herstelpunt
 
-Wacht op expliciete bevestiging van zowel de PS5-test als de internationale test én op toestemming voor verwijdering. Werk daarna in een aparte branch.
-
-1. Verwijder in src/App.tsx de relay-URL, beide codevelden, Remote Sharing, de oude Engineer-modus, bijbehorende status, effecten en bronkeuze. Behoud lokale GT7, simulatie en Firebase Sharing. Controleer gedeelde stijlen in src/App.css en verwijder alleen exclusieve selectors.
-2. Verwijder in Electron/preload.cjs en src/types/electron.d.ts de bijbehorende bridge en typen. Verwijder in Electron/main.cjs remote:start, remote:stop, remote:status en engineer:connect, disconnect, get-status, status en telemetry met hun handlers, socketbeheer, timers, doorsturen, afsluitcode en trycloudflare.com-validatie. Behoud gt7, settings en race-history.
-3. Verwijder relay-server/server.cjs en relay-server/test-telemetry.cjs. Stop eventuele externe Quick Tunnels. Verwijder de directe ws-dependency met npm uninstall ws en controleer het lockbestand. Indirect gebruik door Firebase of Vite mag blijven.
-4. Zoek opnieuw op relay, trycloudflare, remote: en engineer: in bron, tests en documentatie. Werk deze README bij. Herhaal lint, TypeScript, unit- en Rules-tests, beide builds, packaging en de acceptatietest voordat je samenvoegt.
+De tag [pre-relay-removal](https://github.com/TimVO-2004/gt7-race-engineer/tree/pre-relay-removal) verwijst naar de vorige werkende versie van main (`f494f13`). Gebruik `git fetch origin tag pre-relay-removal` en `git switch -c herstel/pitwall pre-relay-removal` om deze versie op een aparte branch te bekijken. De tag bevat alleen projectbestanden. Lokale instellingen en racegeschiedenis blijven in de Electron-gebruikersmap.

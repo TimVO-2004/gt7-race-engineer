@@ -90,8 +90,7 @@
 }
 @layer components {
   .btn,
-  .primary,
-  .connection-actions button {
+  .primary {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-edge bg-panel px-3.5 font-medium hover:border-signal/60 hover:text-signal;
   }
   .primary {
@@ -99,30 +98,24 @@
     color: var(--color-base);
   }
   .field,
-  .settings-field input,
-  .connection-panel input {
+  .settings-field input {
     @apply mt-1.5 min-h-11 w-full rounded-md border border-edge bg-base px-3 text-ink;
   }
-  .settings-field,
-  .connection-panel label {
+  .settings-field {
     @apply grid text-sm font-medium text-muted;
   }
-  .connection-panel,
   .panel {
     @apply grid gap-3 rounded-lg border border-edge bg-panel p-4;
   }
-  .connection-panel h2,
   .panel h2,
   .panel h3 {
     @apply font-semibold;
   }
-  .connection-panel p,
   .panel p,
   .strategy-label,
   .strategy-stat span {
     @apply text-muted;
   }
-  .connection-actions,
   .lap-stats-grid,
   .settings-actions {
     @apply flex flex-wrap gap-3;
