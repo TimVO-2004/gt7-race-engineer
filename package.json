@@ -21,8 +21,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.10.1",
-    "salsa20": "^1.0.0",
-    "ws": "^8.23.0"
+    "salsa20": "^1.0.0"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",
