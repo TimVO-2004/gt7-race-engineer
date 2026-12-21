@@ -38,3 +38,5 @@ dist-web/
 *.p12
 *.key
 firebase-export-*/
+
+/figma-reference/
