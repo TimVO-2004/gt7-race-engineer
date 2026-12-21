@@ -1,69 +1,46 @@
-import type { EngineerMessage } from "../engineer/messageEngine";
+import type { EngineerMessage } from "../engineer/messageEngine"
+import { Panel } from "../pitwall/UI"
 
-// Instellingen voor het berichtenpaneel.
-interface RaceEngineerMessagesProps {
-  messages: EngineerMessage[];
-  onClear: () => void;
-}
-
-/**
- * Toont de meldingen van de Race Engineer.
- *
- * De nieuwste melding staat bovenaan.
- * Het component genereert zelf geen meldingen.
- */
+const tones = { info: "text-signal", warning: "text-warn", success: "text-ok" }
 export default function RaceEngineerMessages({
   messages,
   onClear,
-}: RaceEngineerMessagesProps) {
+}: {
+  messages: EngineerMessage[]
+  onClear?: () => void
+}) {
   return (
-    <section className="panel engineer-panel">
-      <div className="engineer-heading">
-        <div>
-          <h2>Race Engineer — Live Messages</h2>
-          <p>Automatic race updates and strategy advice</p>
-        </div>
-
-        <button
-          className="engineer-clear"
-          onClick={onClear}
-          disabled={messages.length === 0}
-        >
-          Clear Messages
-        </button>
-      </div>
-
-      <div className="engineer-message-list">
-        {messages.length === 0 ? (
-          <p className="engineer-empty">
-            No messages yet. Start a simulation to receive
-            race updates.
-          </p>
-        ) : (
-          messages.map((message) => (
-            <div
-              className={`engineer-message engineer-${message.type}`}
-              key={message.id}
-            >
-              <div className="engineer-message-top">
-                <strong>{message.title}</strong>
-
-                <span>
-                  {message.lap !== null
-                    ? `Lap ${message.lap}`
-                    : "Session"}
+    <Panel
+      title="Engineer Messages"
+      icon="radio"
+      extra={
+        <span className="font-mono text-xs text-muted">
+          {messages.length} {messages.length === 1 ? "NOTE" : "NOTES"}
+        </span>
+      }
+    >
+      {messages.length ? (
+        <ul className="max-h-96 divide-y divide-edge overflow-auto px-4">
+          {messages.map((m) => (
+            <li className="py-2.5" key={m.id}>
+              <div className="flex flex-wrap gap-2 font-mono text-xs">
+                <span className="text-muted">
+                  {m.timestamp} {m.lap ? "L" + m.lap : ""}
                 </span>
+                <span className={tones[m.type]}>{m.title.toUpperCase()}</span>
               </div>
-
-              <p>{message.text}</p>
-
-              <span className="engineer-message-time">
-                {message.timestamp}
-              </span>
-            </div>
-          ))
-        )}
-      </div>
-    </section>
-  );
+              <p className="mt-1 leading-snug">{m.text}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="p-4 text-muted">No messages yet.</p>
+      )}
+      {onClear && messages.length > 0 && (
+        <button className="btn m-3" onClick={onClear}>
+          Clear messages
+        </button>
+      )}
+    </Panel>
+  )
 }

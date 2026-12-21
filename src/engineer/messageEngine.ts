@@ -210,7 +210,7 @@ export function processEngineerMessages(
         createMessage(
           "warning",
           "Fuel Warning",
-          `Fuel shortage predicted: ${fuelDeficit.toFixed(1)} L.`,
+          `Fuel shortage predicted: ${fuelDeficit < 0.05 ? "<0.1" : fuelDeficit.toFixed(1)} L.`,
           telemetry.currentLap
         )
       );
